@@ -86,6 +86,12 @@ canvas.sig{width:100%;height:170px;border:1px solid var(--line);border-radius:8p
 .slot .gd{position:relative;cursor:pointer}
 .slot .gd img{opacity:.55;filter:grayscale(25%);border:1px dashed #9aa3ad}
 .slot .gtag{position:absolute;top:6px;right:6px;background:rgba(31,45,77,.85);color:#fff;font-size:11px;padding:1px 7px;border-radius:9px}
+.cbox{width:100%;border-collapse:collapse;margin:2px 0 8px}
+.cbox td{border:1.5px solid #1f2d4d;text-align:center;padding:5px 4px;width:33.3%}
+.cbox .cbl{font-size:11px;color:#555}
+.cbox .cno{font-family:'Courier New',Consolas,monospace;font-weight:700;font-size:19px;letter-spacing:1.5px;direction:ltr;color:#111}
+.cbox .cres{font-size:12.5px;font-weight:700}
+.hcn{font-family:'Courier New',Consolas,monospace;font-size:15px;letter-spacing:1px}
 /* report */
 #rep{display:none;background:#fff}
 .rp{max-width:800px;margin:auto;padding:16px;font-size:12.5px}
@@ -147,7 +153,7 @@ table.lay > thead td,table.lay > tfoot td,table.lay > tbody > tr > td{padding:0;
       </div>
       <label class="f"><span>العميل</span><input type="text" data-k="client"></label>
       <div class="g2">
-        <label class="f"><span>رقم الحاوية *</span><input type="text" class="ltr" data-k="cont" style="text-transform:uppercase"></label>
+        <label class="f"><span>رقم الحاوية في أمر التحميل *</span><input type="text" class="ltr" data-k="cont" style="text-transform:uppercase" placeholder="TCLU1191105" maxlength="15"></label>
         <label class="f"><span>رقم الحجز</span><input type="text" class="ltr" data-k="booking"></label>
       </div>
       <div class="g2">
@@ -245,7 +251,8 @@ function build(){
     if(ex.cont){
       h+=`<div class="f" style="margin-top:10px"><span><b>مطابقة رقم الحاوية مع رسالة واتساب شركة الشحن</b></span></div>
       <label class="f"><span>رقم الحاوية في رسالة الواتساب *</span><input type="text" class="ltr" data-k="whatsCont" placeholder="MSKU7654321" style="text-transform:uppercase" autocomplete="off"></label>
-      <label class="f"><span>رقم الحاوية الفعلي المكتوب على الحاوية *</span><input type="text" class="ltr" data-k="contActual" placeholder="اكتبه من على الحاوية حرف حرف" style="text-transform:uppercase" autocomplete="off"></label><div id="cmsg"></div>`;
+      <label class="f"><span>رقم الحاوية الفعلي المكتوب على الحاوية *</span><input type="text" class="ltr" data-k="contActual" placeholder="اكتبه من على الحاوية حرف حرف" style="text-transform:uppercase" autocomplete="off"></label><div id="cmsg"></div>
+      <label class="ck" id="isoRow" style="display:none"><input type="checkbox" data-c="drain.iso"><span>راجعت الرقم حرف حرف على الحاوية وهو صح</span></label>`;
     }
     if(ex.lots){
       h+=`<label class="f"><span>أرقام اللوطات في الحاوية * — لو أكتر من لوط افصل بينهم بفاصلة</span><input type="text" class="ltr" data-k="lots" placeholder="مثال: L2511 أو L2511, L2512" maxlength="80"></label>
@@ -362,10 +369,19 @@ function stampCheck(){const d=nst(S.f.stampDoc),bad=[];if(d){if(S.f.stamp1&&nst(
 // رقم الحاوية: 4 حروف + 7 أرقام، والرقم الأخير check digit (ISO 6346)
 function ncont(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
 function isoOk(c){if(!/^[A-Z]{4}\d{7}$/.test(c))return false;const L='0123456789A?BCDEFGHIJK?LMNOPQRSTU?VWXYZ';let s=0;for(let i=0;i<10;i++){s+=L.indexOf(c[i])*Math.pow(2,i)}return (s%11)%10===+c[10]}
+// المطابقة: أمر التحميل = رسالة الواتساب = الفعلي على الحاوية، وكلهم 4 حروف + 7 أرقام
 function contCheck(){const w=ncont(S.f.whatsCont),a=ncont(S.f.contActual),i=ncont(S.f.cont),bad=[];
+  if(a&&i&&a!==i)bad.push('الرقم الفعلي مش زي أمر التحميل');
   if(w&&a&&w!==a)bad.push('الرقم الفعلي مش زي رسالة الواتساب');
-  if(a&&i&&a!==i)bad.push('الرقم الفعلي مش زي رقم الحاوية في البيانات');
-  const fmt=a&&!isoOk(a);return{w,a,bad,fmt,ok:!!w&&!!a&&!bad.length}}
+  if(w&&i&&w!==i&&!(a&&(a!==i||w!==a)))bad.push('رسالة الواتساب مش زي أمر التحميل');
+  const shape=c=>/^[A-Z]{4}\d{7}$/.test(c);
+  [['أمر التحميل',i],['الواتساب',w],['الفعلي',a]].forEach(([n,c])=>{if(c&&!shape(c))bad.push('رقم '+n+' لازم 4 حروف + 7 أرقام (مكتوب '+c.length+' خانة)')});
+  const fmt=!!a&&shape(a)&&!isoOk(a);
+  if(fmt&&!S.c['drain.iso'])bad.push('رقم التحقق الأخير مش مظبوط — راجع الرقم على الحاوية');
+  return{w,a,i,bad,fmt,ok:!!w&&!!a&&!!i&&!bad.length}}
+function fmtCont(c){c=ncont(c);if(!c)return '—';return /^[A-Z]{4}\d{7}$/.test(c)?c.slice(0,4)+' '+c.slice(4,10)+' '+c.slice(10):c}
+function contBox(){const c=contCheck();const cell=(t,v)=>`<td><div class="cbl">${t}</div><div class="cno">${esc(fmtCont(v))}</div></td>`;
+  return `<table class="cbox"><tr>${cell('أمر التحميل',S.f.cont)}${cell('رسالة الواتساب',S.f.whatsCont)}${cell('الفعلي على الحاوية',S.f.contActual)}</tr><tr><td colspan="3" class="cres">${c.ok?'<span class="yes">✓ الأرقام التلاتة متطابقة</span>':'<span class="no">✗ غير مطابق: '+esc(c.bad.join(' — '))+'</span>'}</td></tr></table>`}
 function dups(a){const s=new Set,d=new Set;a.forEach(x=>{s.has(x)?d.add(x):s.add(x)});return[...d]}
 function infoIssues(){const i=[];if(!S.prod)i.push('اختيار الصنف');if(!(S.f.cont||'').trim())i.push('رقم الحاوية');
   if(isNaN(num(S.f.setp)))i.push('درجة الحجز');return i}
@@ -387,6 +403,7 @@ function changed(){
   const gm=$('#gmsg');if(gm) gm.innerHTML='<div class="msg warn">الجهاز يوضع في الباليت قبل الأخير — فوق — داخل الكرتونة.</div>';
   const lmm=$('#lmsg');if(lmm){const L=lots();lmm.innerHTML=L.length?`<div class="msg ${L.length>1?'warn':'ok'}">عدد اللوطات: ${L.length}${L.length>1?' — لازم كل لوط يظهر في آخر 4 بالتات، وكرتونة عينة من كل لوط.':''}</div>`:''}
   const lo=document.querySelector('[data-k=lineOther]');if(lo) lo.style.display=S.f.line==='أخرى'?'block':'none';
+  {const ir=$('#isoRow');if(ir)ir.style.display=contCheck().fmt?'flex':'none'}
   const cm=$('#cmsg');if(cm){const c=contCheck();cm.innerHTML=c.bad.length?`<div class="msg bad">⚠ ${esc(c.bad.join(' — '))} — راجع الحاوية قبل التحميل.</div>`:(c.ok?`<div class="msg ok">✓ رقم الحاوية مطابق لرسالة الواتساب: <span class="ltr">${esc(c.a)}</span></div>`:'')+(c.fmt?'<div class="msg warn">للعلم: الرقم ده مش بالشكل المعتاد (4 حروف + 7 أرقام) أو رقم التحقق الأخير مش مظبوط — راجعه حرف حرف.</div>':'')}
   const sg=$('#smsg');if(sg){const st=stampCheck();sg.innerHTML=st.bad.length?`<div class="msg bad">⚠ الختم مش مطابق لمحضر الباليتات (${esc(st.bad.join('، '))}) — راجع الباليت قبل قفل الباب.</div>`:(st.ok?'<div class="msg ok">✓ ختم آخر باليتتين مطابق للمحضر</div>':'')}
   const p=Math.round(ok/total*100);$('#pct').textContent=p+'%';$('#bar').style.width=p+'%';
@@ -424,6 +441,8 @@ function showHist(){const h=hist();$('#hist').innerHTML=h.length?h.slice().rever
 // ---------- report ----------
 function missingPhotos(){const m=[];STEPS.forEach((s,i)=>{const ex=EXTRA[s.id]||{};(ex.photos||[]).forEach(([k,l])=>{if(!S.ph[k]&&!OPT.has(k))m.push((i+1)+'. '+l)});if(ex.driver&&!other()&&!S.ph.doc1)m.push((i+1)+'. صورة ورق السائق');if(ex.driver&&!other()&&!S.ph.face)m.push((i+1)+'. صورة وجه السائق')});return m}
 async function finish(){
+  const cc=contCheck();
+  if(!cc.ok){$('#missing').innerHTML='<div class="msg bad"><b>لا يمكن إصدار التقرير — رقم الحاوية مش متطابق:</b><br>• '+(cc.bad.length?cc.bad.map(esc).join('<br>• '):'اكتب رقم الحاوية في أمر التحميل والواتساب والفعلي')+'<br>أمر التحميل: <span class="ltr">'+esc(fmtCont(S.f.cont))+'</span> · الواتساب: <span class="ltr">'+esc(fmtCont(S.f.whatsCont))+'</span> · الفعلي: <span class="ltr">'+esc(fmtCont(S.f.contActual))+'</span></div>';$('#missing').scrollIntoView({block:'center'});return}
   const mp=missingPhotos();
   if(mp.length){$('#missing').innerHTML='<div class="msg bad"><b>لا يمكن إصدار التقرير — صور ناقصة ('+mp.length+'):</b><br>• '+mp.map(esc).join('<br>• ')+'</div>';$('#missing').scrollIntoView({block:'center'});return}
   const miss=[];const ii=infoIssues();if(ii.length)miss.push(['بيانات الحاوية',ii]);
@@ -441,16 +460,17 @@ function report(miss){
   const f=S.f,L=lots(),T=temps(),lim=tempLimit();
   const ph=(k,cap)=>S.ph[k]?`<figure><img src="${S.ph[k]}"><figcaption>${cap}</figcaption></figure>`:'';
   const caps={unit:'جهاز ضبط الحاوية (فاضية)',out:'الخارج — الجنب اليمين',out2:'الخارج — الجنب الشمال',out3:'الخارج — الباب مقفول',in:'الداخل يمين — 1',in4:'الداخل يمين — 2',in3:'الداخل الصدر',in2:'الداخل شمال — 1',in5:'الداخل شمال — 2',drain:'فتحات الصرف مفتوحة',logger:'جهاز التبريد داخل الكرتونة',label:'ورقة «هنا جهاز تبريد»',last:'آخر البالتات واللوطات',samples:'عينات اللوط',seal:'القفلة مع رقم الحاوية',stp1:'ختم الباليت قبل الأخير',stp2:'ختم الباليت الأخير'};
-  const hd=(t)=>`<div class="hd"><h2>${t}</h2><div>حاوية: <b class="ltr">${esc((f.cont||'').toUpperCase())}</b> · ${esc(f.date||'')}</div></div>`;
+  const hd=(t)=>`<div class="hd"><h2>${t}</h2><div>حاوية: <b class="ltr hcn">${esc(fmtCont(f.cont))}</b> · ${esc(f.date||'')}</div></div>`;
   const top=`<div class="noprint"><button class="btn" id="pdfBtn" onclick="savePdf()">حفظ / مشاركة PDF</button><button class="btn" onclick="closeRep()">رجوع</button></div><div id="pdfMsg" class="noprint" style="display:none;background:#fff;color:var(--ink);font-size:13px"></div>`;
   const B='<!--B-->',P='<!--P-->';
   const APPR=`<div class="appr"><div class="at"><div class="k">يعتمد</div><div class="nm">شركة الراشد للتجارة</div><div class="sg">التوقيع: ........................</div></div><img src="${STAMP}" alt=""></div>`;
   let h='';
   h+=hd('تقرير تحميل حاوية');
+  h+=contBox();
   const r2=(a,b,c,d)=>`<tr><th>${a}</th><td>${b}</td><th>${c}</th><td>${d}</td></tr>`;
   h+=`<table class="t4">${r2('الصنف',prodName(),'العميل',esc(cl(f.client,50)))}${r2('رقم الحجز',`<span class="ltr">${esc(cl(f.booking,50))}</span>`,'الخط الملاحي',esc(cl(f.line==='أخرى'?f.lineOther:f.line,40)))}
   ${r2('درجة الحجز',`<span class="ltr">${esc(cl(f.setp,50))} °C</span>`,'عدد البالتات',esc(f.expPal||'—'))}${r2('وقت التحميل',`${esc(cl(f.tStart,50))} — ${esc(cl(f.tEnd,50))}`,'رقم السيارة',esc(cl(f.truck,50)))}
-  ${r2('مهندس التحميل',esc(cl(f.eng,50)),'السائق',esc(cl(f.drvName,50)))}<tr><th>مطابقة الواتساب</th><td colspan="3">${(()=>{const c=contCheck();return `واتساب: <span class="ltr">${esc(c.w||'—')}</span> · الفعلي: <span class="ltr">${esc(c.a||'—')}</span> — `+(c.ok?'<span class="yes">مطابق ✓</span>':'<span class="no">غير مطابق</span>')})()}</td></tr>${other()?`<tr><th>ورق الحاوية</th><td colspan="3">مع السائق / ${esc(cl(f.papersDriver,40))}${f.papersCont?` — حاوية <span class="ltr">${esc(cl(f.papersCont,15).toUpperCase())}</span>`:''}</td></tr>`:''}<tr><th>جهاز التبريد</th><td colspan="3">رقم <span class="ltr">${esc(cl(f.logger,50))}</span>${f.loggerPal?' — الباليت <span class="ltr">'+esc(cl(f.loggerPal,50))+'</span>':''} (الباليت قبل الأخير، فوق، داخل الكرتونة)</td></tr></table>`;
+  ${r2('مهندس التحميل',esc(cl(f.eng,50)),'السائق',esc(cl(f.drvName,50)))}${other()?`<tr><th>ورق الحاوية</th><td colspan="3">مع السائق / ${esc(cl(f.papersDriver,40))}${f.papersCont?` — حاوية <span class="ltr">${esc(cl(f.papersCont,15).toUpperCase())}</span>`:''}</td></tr>`:''}<tr><th>جهاز التبريد</th><td colspan="3">رقم <span class="ltr">${esc(cl(f.logger,50))}</span>${f.loggerPal?' — الباليت <span class="ltr">'+esc(cl(f.loggerPal,50))+'</span>':''} (الباليت قبل الأخير، فوق، داخل الكرتونة)</td></tr></table>`;
   h+=B;
   {const cells=STEPS.map((s,i)=>{const x=stepIssues(s);return `<th>${i+1}. ${s.t}</th><td class="stc">${x.length?'<span class="no">ناقص:</span> '+x.map(esc).join(' · '):'<span class="yes">✓ تم</span>'}</td>`});
    let rows='';for(let i=0;i<cells.length;i+=2)rows+=`<tr>${cells[i]}${cells[i+1]||'<th></th><td></td>'}</tr>`;
