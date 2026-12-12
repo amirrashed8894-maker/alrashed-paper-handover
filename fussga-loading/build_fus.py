@@ -12,12 +12,17 @@ R("<h1>شيك ليست التحميل</h1><small id=\"hsub\">العلا · حا�
 R("$('#hsub').textContent='العلا · '","$('#hsub').textContent='FUSSGA · '")
 R("document.title='شيك ليست التحميل'","document.title='تحميل مجمدات فوسجا'")
 i=t.index('<div class="chips" id="prod">');j=t.index('</div></div>',i)+len('</div></div>')
-t=t[:i]+'<div class="chips" id="prod"><div class="chip" data-v="frozen">فراولة مجمدة IQF</div><div class="chip" data-v="frozen2">فاكهة / خضار مجمدة</div></div></div>'+t[j:]
+t=t[:i]+'<div class="chips" id="prod"><div class="chip" data-v="iqf">فراولة مجمدة IQF</div><div class="chip" data-v="blast">فراولة مجمدة BLAST</div><div class="chip" data-v="other">صنف مجمد تاني</div></div><input type="text" data-k="prodOther" placeholder="اكتب الصنف (مثال: مانجو مجمدة)" maxlength="40" style="display:none;margin-top:6px"><small style="color:#666">ممكن تختار أكتر من صنف</small></div>'+t[j:]
+R("$('#prod').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;S.prod=c.dataset.v;changed()});",
+  "$('#prod').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const v=c.dataset.v;S.prods=S.prods||[];S.prods=S.prods.includes(v)?S.prods.filter(x=>x!==v):S.prods.concat(v);S.prod=S.prods.length?'frozen':'';changed()});")
+R("  document.querySelectorAll('#prod .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===S.prod));",
+  "  document.querySelectorAll('#prod .chip').forEach(c=>c.classList.toggle('on',(S.prods||[]).includes(c.dataset.v)));{const po=document.querySelector('[data-k=prodOther]');if(po)po.style.display=(S.prods||[]).includes('other')?'block':'none'}")
 R("function tempLimit(){ if(S.prod==='frozen') return -18;","function tempLimit(){ if(S.prod==='frozen'||S.prod==='frozen2') return -18;")
-R("function prodName(){return S.prod==='frozen'?'فراولة مجمدة':S.prod==='citrus'?'موالح':'—'}","function prodName(){return S.prod==='frozen'?'فراولة مجمدة IQF':S.prod==='frozen2'?'فاكهة / خضار مجمدة':'—'}")
+R("function prodName(){return S.prod==='frozen'?'فراولة مجمدة':S.prod==='citrus'?'موالح':'—'}","function prodName(){const p=S.prods||[],o=[];if(p.includes('iqf')&&p.includes('blast'))o.push('فراولة مجمدة IQF + BLAST');else if(p.includes('iqf'))o.push('فراولة مجمدة IQF');else if(p.includes('blast'))o.push('فراولة مجمدة BLAST');if(p.includes('other'))o.push(cl(S.f.prodOther,40)||'صنف مجمد تاني');return o.length?o.join(' + '):'—'}")
+R("function infoIssues(){const i=[];if(!S.prod)i.push('اختيار الصنف');","function infoIssues(){const i=[];if(!S.prod)i.push('اختيار الصنف');if((S.prods||[]).includes('other')&&!(S.f.prodOther||'').trim())i.push('اسم الصنف المجمد التاني');")
 R("const KEY='alr_loading_cur',HK='alr_loading_hist';","const KEY='fus_loading_cur',HK='fus_loading_hist';")
 R("indexedDB.open('alr_loading',1)","indexedDB.open('fus_loading',1)")
-t=re.sub(r"const APP_VER='[^']+';","const APP_VER='fus-2026-12-12c';",t)
+t=re.sub(r"const APP_VER='[^']+';","const APP_VER='fus-2026-12-12d';",t)
 R('placeholder="-20"','placeholder="-18"')
 # steps for frozen
 S=copy.deepcopy(STEPS)
