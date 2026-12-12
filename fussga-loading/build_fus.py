@@ -22,7 +22,7 @@ R("function prodName(){return S.prod==='frozen'?'فراولة مجمدة':S.prod
 R("function infoIssues(){const i=[];if(!S.prod)i.push('اختيار الصنف');","function infoIssues(){const i=[];if(!S.prod)i.push('اختيار الصنف');if((S.prods||[]).includes('other')&&!(S.f.prodOther||'').trim())i.push('اسم الصنف المجمد التاني');")
 R("const KEY='alr_loading_cur',HK='alr_loading_hist';","const KEY='fus_loading_cur',HK='fus_loading_hist';")
 R("indexedDB.open('alr_loading',1)","indexedDB.open('fus_loading',1)")
-t=re.sub(r"const APP_VER='[^']+';","const APP_VER='fus-2026-12-12d';",t)
+t=re.sub(r"const APP_VER='[^']+';","const APP_VER='fus-2026-12-12e';",t)
 R('placeholder="-20"','placeholder="-18"')
 # steps for frozen
 S=copy.deepcopy(STEPS)
