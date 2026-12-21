@@ -1,10 +1,10 @@
 /*! Alola shared login gate v9 — v9: staff stay signed in on their one bound phone (1-year session renewed on every open,
     self-healing after a server store wipe, «برامجي» to open their other apps without a password); «خروج» still needs the password.
-    v8.1 — talks to alola-maggi-auth. v8: Amir's paired phone/Mac is remembered for good
+    v8.1 — talks to maggi-auth (Al-Rashed unified auth: Al-Ola + Maggi). v8: Amir's paired phone/Mac is remembered for good
     (silent re-entry, self-healing pairing proof, one-tap switch between apps); staff login unchanged. */
 (function () {
   'use strict';
-  var API = (window.ALOLA_AUTH_API || 'https://alola-maggi-auth.onrender.com').replace(/\/$/, '');
+  var API = (window.ALOLA_AUTH_API || 'https://maggi-auth.onrender.com').replace(/\/$/, '');
   var TOKEN_KEY = 'alola_auth_token';
   var DEVICE_KEY = 'alola_device_id';
   var USER_KEY = 'alola_auth_user';
@@ -41,8 +41,8 @@
   })();
   function isStaff(user) { return !!(user && user.username && user.username !== 'amir' && !user.multiDevice); }
   function keepStorage() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {} }
-  var OTHER_APPS = [['production', 'الإنتاج اليومي'], ['packing', 'باكينج ليست العلا'], ['quality', 'الجودة'], ['receiving', 'استلام الخام'], ['cost', 'بيان التكلفة'], ['handover', 'تسليم أصول ورق'], ['maggi', 'باكينج ليست ماجي']];
-  var APP_TITLES = { production: 'الإنتاج اليومي — العلا', quality: 'الجودة — العلا', receiving: 'استلام الخام — العلا', packing: 'باكينج ليست العلا', maggi: 'باكينج ليست ماجي', cost: 'بيان التكلفة — العلا', handover: 'تسليم أصول ورق' };
+  var OTHER_APPS = [['production', 'الإنتاج اليومي', 'alola'], ['packing', 'باكينج ليست العلا', 'alola'], ['quality', 'الجودة', 'alola'], ['receiving', 'استلام الخام', 'alola'], ['cost', 'بيان التكلفة', 'alola'], ['handover', 'تسليم أصول ورق', 'alola'], ['maggi', 'باكينج ليست ماجي', 'maggi']];
+  var APP_TITLES = { production: 'الراشد · العلا — الإنتاج اليومي', quality: 'الراشد · العلا — الجودة', receiving: 'الراشد · العلا — استلام الخام', packing: 'الراشد · العلا — باكينج ليست', maggi: 'الراشد · ماجي — باكينج ليست', cost: 'الراشد · العلا — بيان التكلفة', handover: 'الراشد · العلا — تسليم أصول ورق' };
   // wake the free auth server early (cold start) while the user is typing
   var wakeP = null;
   function wake() {
@@ -150,7 +150,7 @@
     el.innerHTML = [
       '<div class="box">',
       '<h2>تسجيل الدخول</h2>',
-      '<p class="sub">' + (APP_TITLES[APP] || 'برامج العلا') + ' — أدخل اليوزر والباسورد</p>',
+      '<p class="sub">' + (APP_TITLES[APP] || 'مجموعة الراشد') + ' — أدخل اليوزر والباسورد</p>',
       '<label>اليوزر</label>',
       '<input id="alola-auth-user" autocomplete="username" autocapitalize="off" spellcheck="false">',
       '<label>الباسورد</label>',
@@ -200,11 +200,27 @@
         signal: ctrl ? ctrl.signal : undefined
       });
       var data = null;
-      try { data = await res.json(); } catch (e) { data = { ok: false, error: 'رد غير مفهوم من السيرفر' }; }
-      return { status: res.status, data: data };
+      var txt = '';
+      try { txt = await res.text(); } catch (e) { txt = ''; }
+      var json = false;
+      try { data = JSON.parse(txt); json = !!(data && typeof data === 'object'); } catch (e) { data = null; }
+      if (!json) data = { ok: false, error: 'رد غير مفهوم من السيرفر' };
+      return { status: res.status, data: data, json: json };
     } finally {
       if (t) clearTimeout(t);
     }
+  }
+
+  // Auth server temporarily unreachable: network error/timeout (thrown), status 0, any 5xx
+  // (JSON STORE_DOWN or Render's HTML 5xx page), or a non-JSON body that is not a 401/403 rejection.
+  // In these cases the saved local session must stay active (offline grace).
+  function authUnavailable(r) {
+    if (!r) return true;
+    var st = Number(r.status) || 0;
+    if (st === 0 || st >= 500) return true;
+    if (st === 401 || st === 403) return false;
+    if (r.json === false) return true;
+    return false;
   }
 
   async function doLogin() {
@@ -342,8 +358,14 @@
     if (panel) panel.remove();
     panel = document.createElement('div');
     panel.id = 'alola-auth-admin';
-    panel.innerHTML = '<div class="box"><h3>برامجي</h3><div style="font-size:13px;color:#666;margin-bottom:6px">افتح أي برنامج وانت داخل على طول — والتليفون ده هيتفتكر فيه كمان.</div>' +
-      list.map(function (a) { return '<div class="row"><span><b>' + a[1] + '</b></span><button type="button" data-to="' + a[0] + '">فتح</button></div>'; }).join('') +
+    var alolaList = list.filter(function (a) { return a[2] === 'alola'; });
+    var maggiList = list.filter(function (a) { return a[2] === 'maggi'; });
+    var renderRows = function (arr) { return arr.map(function (a) { return '<div class="row"><span><b>' + a[1] + '</b></span><button type="button" data-to="' + a[0] + '">فتح</button></div>'; }).join(''); };
+    var sections = '';
+    if (alolaList.length) sections += '<div style="font-size:12px;font-weight:700;color:#1d4d2b;margin:8px 0 2px">العلا</div>' + renderRows(alolaList);
+    if (maggiList.length) sections += '<div style="font-size:12px;font-weight:700;color:#1d4d2b;margin:10px 0 2px">ماجي</div>' + renderRows(maggiList);
+    panel.innerHTML = '<div class="box"><h3>برامج الراشد</h3><div style="font-size:13px;color:#666;margin-bottom:6px">افتح أي برنامج وانت داخل على طول — والتليفون ده هيتفتكر فيه كمان.</div>' +
+      sections +
       '<div class="msg" id="alola-auth-amsg"></div><div style="margin-top:12px;text-align:left"><button type="button" class="x" id="alola-auth-aclose">إغلاق</button></div></div>';
     document.body.appendChild(panel);
     panel.style.display = 'flex';
@@ -507,7 +529,7 @@
         mountBar(r.data.user);
         return;
       }
-      if (r.status === 503 && r.data && r.data.code === 'STORE_DOWN') throw new Error('store down');
+      if (authUnavailable(r) || (r.status === 503 && r.data && r.data.code === 'STORE_DOWN')) throw new Error('auth server unavailable');
       if (amirDev || quickToken(token)) {
         if (!lsGet(PROOF_KEY) && quickToken(token)) lsSet(PROOF_KEY, token);
         busyOverlay();

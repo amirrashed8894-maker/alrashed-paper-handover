@@ -7,7 +7,7 @@ window.HO_CONFIG = {
     alola: { name: 'العلا', nameEn: 'Al-Ola', header: 'brand/alola_header.png', footer: 'brand/alola_footer.png', logo: 'icon-192.png', ink: '#1d4d2b' }
   },
   api: 'https://lzjyomqttmeqppxdsunb.supabase.co/functions/v1/paper-handover',
-  authApi: 'https://alola-maggi-auth.onrender.com',
+  authApi: 'https://maggi-auth.onrender.com',
   authApp: 'handover',
   docTypes: ['شهادة سلامة الغذاء', 'شهادة صحية', 'شهادة منشأ', 'فاتورة', 'باكينج ليست', 'شهادة فحص', 'بوليصة / إذن شحن', 'أخرى']
 };
